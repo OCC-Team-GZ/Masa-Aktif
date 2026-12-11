@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manajer Masa Aktif</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    }
+  </script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 font-sans pb-12">
+
+  <!-- HEADER NAVBAR -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-indigo-600 text-white p-2.5 rounded-xl shadow-md shadow-indigo-200">
+          <i data-lucide="clock" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-slate-900 tracking-tight">Manajer Masa Aktif</h1>
+          <p class="text-xs text-slate-500 flex items-center gap-1.5">
+            <span id="connection-dot" class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="connection-text">Mode Penyimpanan Lokal (Belum konek Sheet)</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          id="btn-fetch-sheet"
+          onclick="fetchFromGoogleSheet()"
+          class="hidden inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition"
+          title="Tarik data terbaru dari Google Sheet"
+        >
+          <i id="icon-refresh" data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Tarik Sheet</span>
+        </button>
+
+        <button
+          onclick="openSettingsModal()"
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
+        >
+          <i data-lucide="database" class="w-4 h-4 text-indigo-600"></i>
+          <span>Koneksi Sheet & WA</span>
+        </button>
+
+        <button
+          onclick="openAddModal()"
+          class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition"
+        >
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Tambah Data</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- NOTIFIKASI STATUS SINKRONISASI -->
+    <div id="sync-banner" class="hidden px-4 py-2 text-xs font-medium text-center transition-all text-white"></div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-6">
+    <!-- KARTU STATISTIK RINGKAS -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div 
+        id="card-ALL"
+        onclick="setFilterStatus('ALL')"
+        class="cursor-pointer bg-white p-4 rounded-xl border border-indigo-500 ring-2 ring-indigo-100 transition shadow-sm"
+      >
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Data</span>
+          <i data-lucide="users" class="w-5 h-5 text-indigo-500"></i>
+        </div>
+        <p id="stat-total" class="text-2xl font-bold text-slate-900 mt-2">0</p>
+      </div>
+
+      <div 
+        id="card-ACTIVE"
+        onclick="setFilterStatus('ACTIVE')"
+        class="cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-slate-300 transition shadow-sm"
+      >
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600">Aktif (&gt;7 Hr)</span>
+          <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-500"></i>
+        </div>
+        <p id="stat-active" class="text-2xl font-bold text-slate-900 mt-2">0</p>
+      </div>
+
+      <div 
+        id="card-WARNING"
+        onclick="setFilterStatus('WARNING')"
+        class="cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-slate-300 transition shadow-sm"
+      >
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-amber-600">Segera Habis</span>
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-500"></i>
+        </div>
+        <p id="stat-warning" class="text-2xl font-bold text-slate-900 mt-2">0</p>
+      </div>
+
+      <div 
+        id="card-EXPIRED"
+        onclick="setFilterStatus('EXPIRED')"
+        class="cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-slate-300 transition shadow-sm"
+      >
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-red-600">Expired</span>
+          <i data-lucide="shield-alert" class="w-5 h-5 text-red-500"></i>
+        </div>
+        <p id="stat-expired" class="text-2xl font-bold text-slate-900 mt-2">0</p>
+      </div>
+    </div>
+
+    <!-- BAR PENCARIAN & FILTER -->
+    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3 justify-between items-center">
+      <div class="relative w-full sm:w-80">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Cari nama atau nomor HP..."
+          oninput="handleSearch(this.value)"
+          class="w-full pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+        />
+      </div>
+
+      <div class="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
+        <i data-lucide="filter" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        <button onclick="setFilterStatus('ALL')" id="btn-filter-ALL" class="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition bg-indigo-600 text-white">Semua</button>
+        <button onclick="setFilterStatus('ACTIVE')" id="btn-filter-ACTIVE" class="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition bg-slate-100 text-slate-600 hover:bg-slate-200">Aktif</button>
+        <button onclick="setFilterStatus('WARNING')" id="btn-filter-WARNING" class="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition bg-slate-100 text-slate-600 hover:bg-slate-200">Hampir Habis</button>
+        <button onclick="setFilterStatus('EXPIRED')" id="btn-filter-EXPIRED" class="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition bg-slate-100 text-slate-600 hover:bg-slate-200">Expired</button>
+      </div>
+    </div>
+
+    <!-- TABEL DATA UTAMA -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-100/80 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+              <th class="py-3.5 px-4">Nama</th>
+              <th class="py-3.5 px-4">Nomor HP</th>
+              <th class="py-3.5 px-3 text-center">Foto</th>
+              <th class="py-3.5 px-3 text-center">Video</th>
+              <th class="py-3.5 px-4">Tgl Masuk</th>
+              <th class="py-3.5 px-4">Mulai Aktif</th>
+              <th class="py-3.5 px-4">Expired</th>
+              <th class="py-3.5 px-4">Hitung Mundur</th>
+              <th class="py-3.5 px-3 text-center">Link</th>
+              <th class="py-3.5 px-4 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="table-body" class="divide-y divide-slate-200 text-sm">
+            <!-- Baris data dirender via JavaScript -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- MODAL TAMBAH / EDIT DATA -->
+  <div id="item-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h2 id="modal-title" class="text-lg font-bold text-slate-900">Tambah Data Baru</h2>
+        <button onclick="closeItemModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleSaveItem(event)" class="p-6 space-y-4">
+        <input type="hidden" id="form-id" />
+        
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Nama Pelanggan / Layanan *</label>
+          <input
+            type="text"
+            id="form-nama"
+            required
+            placeholder="Contoh: Budi Santoso"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Nomor HP (WhatsApp) *</label>
+          <input
+            type="tel"
+            id="form-noHp"
+            required
+            placeholder="Contoh: 081234567890"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+          />
+        </div>
+
+        <!-- CHECKLIST MEDIA -->
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <label id="label-foto" class="flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition bg-slate-50 border-slate-200 text-slate-600">
+            <input
+              type="checkbox"
+              id="form-foto"
+              onchange="updateCheckboxStyles()"
+              class="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
+            />
+            <span class="text-sm font-medium">Foto Lengkap</span>
+          </label>
+
+          <label id="label-video" class="flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition bg-slate-50 border-slate-200 text-slate-600">
+            <input
+              type="checkbox"
+              id="form-video"
+              onchange="updateCheckboxStyles()"
+              class="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
+            />
+            <span class="text-sm font-medium">Video Lengkap</span>
+          </label>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Tanggal Masuk Data *</label>
+          <input
+            type="date"
+            id="form-tanggalMasuk"
+            required
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Mulai Aktif *</label>
+            <input
+              type="date"
+              id="form-mulaiAktif"
+              required
+              onchange="updateDurationButtonStyles()"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Expired *</label>
+            <input
+              type="date"
+              id="form-expired"
+              required
+              onchange="updateDurationButtonStyles()"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- PILIHAN CEPAT DURASI EXPIRED -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1.5">
+            Pilih Cepat Durasi (dari Tanggal Mulai Aktif):
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              id="btn-dur-8"
+              onclick="applyDuration(8)"
+              class="py-2 px-3 text-xs font-semibold rounded-lg border transition flex items-center justify-center gap-1.5 bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100"
+            >
+              <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+              <span>+8 Bulan</span>
+            </button>
+            <button
+              type="button"
+              id="btn-dur-12"
+              onclick="applyDuration(12)"
+              class="py-2 px-3 text-xs font-semibold rounded-lg border transition flex items-center justify-center gap-1.5 bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100"
+            >
+              <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+              <span>+1 Tahun (12 Bln)</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Link / Tautan</label>
+          <input
+            type="url"
+            id="form-link"
+            placeholder="https://drive.google.com/..."
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+          />
+        </div>
+
+        <div class="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
+          <button
+            type="button"
+            onclick="closeItemModal()"
+            class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition"
+          >
+            Simpan Data
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PENGATURAN GOOGLE APPS SCRIPT & TEMPLATE WA -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="settings" class="w-5 h-5 text-indigo-600"></i>
+          <h2 class="text-lg font-bold text-slate-900">Koneksi Google Sheets & Template WA</h2>
+        </div>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-6">
+        <!-- BAGIAN 1: URL WEB APP -->
+        <div class="space-y-2">
+          <label class="block text-sm font-bold text-slate-800">
+            1. URL Web App Google Apps Script
+          </label>
+          <p class="text-xs text-slate-500">
+            Tempelkan URL hasil deploy Apps Script Anda di bawah ini agar setiap perubahan otomatis tersimpan ke Google Sheets.
+          </p>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input
+              type="url"
+              id="settings-gas-url"
+              placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+              oninput="handleGasUrlChange(this.value)"
+              class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            />
+            <button
+              onclick="syncToGoogleSheet()"
+              class="px-4 py-2 text-sm font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition whitespace-nowrap"
+            >
+              Tes & Sinkron
+            </button>
+          </div>
+        </div>
+
+        <!-- BAGIAN 2: KODE APPS SCRIPT SIAP SALIN -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-sm font-bold text-slate-800">
+              2. Kode Google Apps Script (Salin ke Google Sheets Anda)
+            </label>
+            <button
+              onclick="copyScriptToClipboard()"
+              id="btn-copy-script"
+              class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-md transition"
+            >
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Salin Kode Script</span>
+            </button>
+          </div>
+          <pre id="apps-script-code" class="bg-slate-900 text-slate-100 p-3.5 rounded-xl text-xs overflow-x-auto max-h-48 font-mono leading-relaxed"></pre>
+        </div>
+
+        <!-- BAGIAN 3: TEMPLATE PESAN WHATSAPP -->
+        <div class="space-y-2">
+          <label class="block text-sm font-bold text-slate-800">
+            3. Template Pesan Pengingat WhatsApp
+          </label>
+          <p class="text-xs text-slate-500">
+            Gunakan variabel <code class="bg-slate-100 px-1 rounded">{nama}</code>, <code class="bg-slate-100 px-1 rounded">{expired}</code>, <code class="bg-slate-100 px-1 rounded">{sisa}</code>, dan <code class="bg-slate-100 px-1 rounded">{link}</code>.
+          </p>
+          <textarea
+            rows="3"
+            id="settings-wa-tpl"
+            oninput="handleWaTplChange(this.value)"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button
+          onclick="closeSettingsModal()"
+          class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition"
+        >
+          Selesai
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- TEMPLATE GOOGLE APPS SCRIPT ---
+    const APPS_SCRIPT_CODE = `// 1. Buka Google Sheets baru -> Ekstensi -> Apps Script
+// 2. Hapus semua kode bawaan, tempel kode ini, lalu klik Simpan (Ctrl+S)
+// 3. Klik Terapkan (Deploy) -> Deployment Baru -> Jenis: Aplikasi Web
+// 4. Jalankan sebagai: Saya | Yang memiliki akses: Siapa saja (Anyone)
+// 5. Salin URL Web App yang muncul dan tempel di Pengaturan Aplikasi!
+
+const SHEET_NAME = 'DataMasaAktif';
+
+function setupSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+    const headers = ['ID', 'Nama', 'Nomor Hp', 'Foto', 'Video', 'Tanggal Masuk', 'Mulai Aktif', 'Expired', 'Hitung Mundur', 'Link'];
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#e2e8f0');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function doGet(e) {
+  const sheet = setupSheet();
+  const data = sheet.getDataRange().getValues();
+  const rows = [];
+  
+  for (let i = 1; i < data.length; i++) {
+    if (!data[i][0]) continue;
+    rows.push({
+      id: String(data[i][0]),
+      nama: String(data[i][1]),
+      noHp: String(data[i][2]),
+      foto: data[i][3] === true || data[i][3] === 'TRUE' || data[i][3] === 'Sudah',
+      video: data[i][4] === true || data[i][4] === 'TRUE' || data[i][4] === 'Sudah',
+      tanggalMasuk: formatDate(data[i][5]),
+      mulaiAktif: formatDate(data[i][6]),
+      expired: formatDate(data[i][7]),
+      link: String(data[i][9] || '')
+    });
+  }
+  
+  return ContentService.createTextOutput(JSON.stringify({ status: 'success', data: rows }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    const sheet = setupSheet();
+    const payload = JSON.parse(e.postData.contents);
+    
+    if (payload.action === 'SYNC_ALL') {
+      const items = payload.data || [];
+      if (sheet.getLastRow() > 1) {
+        sheet.getRange(2, 1, sheet.getLastRow() - 1, 10).clearContent();
+      }
+      
+      if (items.length > 0) {
+        const values = items.map(item => [
+          item.id,
+          item.nama,
+          "'" + item.noHp,
+          item.foto ? 'Sudah' : 'Belum',
+          item.video ? 'Sudah' : 'Belum',
+          item.tanggalMasuk || '',
+          item.mulaiAktif,
+          item.expired,
+          item.statusText || '',
+          item.link
+        ]);
+        sheet.getRange(2, 1, values.length, 10).setValues(values);
+      }
+      return ContentService.createTextOutput(JSON.stringify({ status: 'success', message: 'Data tersinkronisasi' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function formatDate(dateVal) {
+  if (!dateVal) return '';
+  if (typeof dateVal === 'string') return dateVal.split('T')[0];
+  const d = new Date(dateVal);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return \`\${year}-\${month}-\${day}\`;
+}`;
+
+    // --- STATE APLIKASI ---
+    let items = [];
+    let gasUrl = localStorage.getItem('masa_aktif_gas_url') || '';
+    let waTemplate = localStorage.getItem('masa_aktif_wa_tpl') || 
+      'Halo Kak *{nama}*, masa aktif layanan Anda akan berakhir pada *{expired}* ({sisa}). Mohon konfirmasi jika ingin melakukan perpanjangan ya. Terima kasih!';
+    let searchQuery = '';
+    let filterStatus = 'ALL';
+    let deleteConfirmId = null;
+    let syncTimeout = null;
+
+    // --- INISIALISASI ---
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const saved = localStorage.getItem('masa_aktif_data_v2');
+        items = saved ? JSON.parse(saved) : [];
+      } catch (e) {
+        items = [];
+      }
+
+      document.getElementById('apps-script-code').textContent = APPS_SCRIPT_CODE;
+      document.getElementById('settings-gas-url').value = gasUrl;
+      document.getElementById('settings-wa-tpl').value = waTemplate;
+
+      updateConnectionUI();
+      renderAll();
+    });
+
+    function saveToLocal() {
+      localStorage.setItem('masa_aktif_data_v2', JSON.stringify(items));
+    }
+
+    function updateConnectionUI() {
+      const dot = document.getElementById('connection-dot');
+      const text = document.getElementById('connection-text');
+      const btnFetch = document.getElementById('btn-fetch-sheet');
+
+      if (gasUrl) {
+        dot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-500';
+        text.textContent = 'Terhubung ke Google Sheets';
+        btnFetch.classList.remove('hidden');
+      } else {
+        dot.className = 'inline-block w-2 h-2 rounded-full bg-amber-400';
+        text.textContent = 'Mode Penyimpanan Lokal (Belum konek Sheet)';
+        btnFetch.classList.add('hidden');
+      }
+    }
+
+    function showSyncBanner(message, type) {
+      const banner = document.getElementById('sync-banner');
+      if (!message) {
+        banner.classList.add('hidden');
+        return;
+      }
+      banner.textContent = message;
+      banner.className = 'px-4 py-2 text-xs font-medium text-center transition-all text-white ' +
+        (type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-red-600' : 'bg-indigo-600');
+      banner.classList.remove('hidden');
+
+      if (syncTimeout) clearTimeout(syncTimeout);
+      if (type !== 'info') {
+        syncTimeout = setTimeout(() => {
+          banner.classList.add('hidden');
+        }, 4000);
+      }
+    }
+
+    // --- PERHITUNGAN MASA AKTIF & TANGGAL ---
+    function addDurationToDate(startDateStr, monthsToAdd) {
+      const baseDate = startDateStr ? new Date(startDateStr) : new Date();
+      const resultDate = new Date(baseDate);
+      resultDate.setMonth(resultDate.getMonth() + monthsToAdd);
+      return resultDate.toISOString().split('T')[0];
+    }
+
+    function calculateCountdown(expiredDateStr) {
+      if (!expiredDateStr) {
+        return { days: 0, label: '-', status: 'UNKNOWN', badgeClass: 'bg-slate-100 text-slate-600' };
+      }
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const expDate = new Date(expiredDateStr);
+      expDate.setHours(0, 0, 0, 0);
+
+      const diffTime = expDate.getTime() - today.getTime();
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+      if (diffDays <= 0) {
+        return {
+          days: 0,
+          label: 'Expired',
+          status: 'EXPIRED',
+          badgeClass: 'bg-red-100 text-red-700 border-red-200'
+        };
+      } else if (diffDays <= 7) {
+        return {
+          days: diffDays,
+          label: `Sisa ${diffDays} Hari`,
+          status: 'WARNING',
+          badgeClass: 'bg-amber-100 text-amber-700 border-amber-200'
+        };
+      } else {
+        return {
+          days: diffDays,
+          label: `Sisa ${diffDays} Hari`,
+          status: 'ACTIVE',
+          badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200'
+        };
+      }
+    }
+
+    function formatDateIndo(dateStr) {
+      if (!dateStr) return '-';
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // --- RENDER UI ---
+    function renderAll() {
+      // Hitung statistik
+      let active = 0, warning = 0, expired = 0;
+      const enriched = items.map(item => {
+        const cd = calculateCountdown(item.expired);
+        if (cd.status === 'ACTIVE') active++;
+        else if (cd.status === 'WARNING') warning++;
+        else if (cd.status === 'EXPIRED') expired++;
+        return { ...item, countdown: cd };
+      });
+
+      document.getElementById('stat-total').textContent = items.length;
+      document.getElementById('stat-active').textContent = active;
+      document.getElementById('stat-warning').textContent = warning;
+      document.getElementById('stat-expired').textContent = expired;
+
+      // Filter & Urutkan
+      const filtered = enriched
+        .filter(item => {
+          const matchesSearch =
+            item.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            item.noHp.includes(searchQuery);
+          if (!matchesSearch) return false;
+          if (filterStatus === 'ALL') return true;
+          return item.countdown.status === filterStatus;
+        })
+        .sort((a, b) => a.countdown.days - b.countdown.days);
+
+      const tbody = document.getElementById('table-body');
+      if (filtered.length === 0) {
+        const emptyMsg = items.length === 0
+          ? 'Belum ada data tersimpan. Klik "+ Tambah Data" untuk mulai menambahkan.'
+          : 'Tidak ada data yang sesuai dengan filter/pencarian.';
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="10" class="py-12 text-center text-slate-500">${emptyMsg}</td>
+          </tr>
+        `;
+      } else {
+        tbody.innerHTML = filtered.map(item => {
+          const safeId = escapeHtml(item.id);
+          const safeNama = escapeHtml(item.nama);
+          const safeNoHp = escapeHtml(item.noHp);
+          const safeLink = escapeHtml(item.link);
+          const hrefLink = item.link ? (item.link.startsWith('http') ? safeLink : `https://${safeLink}`) : '';
+
+          return `
+            <tr class="hover:bg-slate-50/90 transition">
+              <td class="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">${safeNama}</td>
+              
+              <td class="py-3.5 px-4 whitespace-nowrap">
+                <div class="flex items-center gap-2">
+                  <span class="text-slate-600 font-mono text-xs">${safeNoHp || '-'}</span>
+                  ${item.noHp ? `
+                    <button
+                      onclick="openWhatsApp('${safeId}')"
+                      class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md transition"
+                      title="Kirim Pengingat WhatsApp"
+                    >
+                      <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                      <span>WA</span>
+                    </button>
+                  ` : ''}
+                </div>
+              </td>
+
+              <td class="py-3.5 px-3 text-center">
+                <span
+                  class="p-1.5 rounded-lg inline-flex items-center justify-center cursor-default ${item.foto ? 'text-emerald-600 bg-emerald-50' : 'text-slate-400 bg-slate-50'}"
+                  title="${item.foto ? 'Foto: Sudah' : 'Foto: Belum'}"
+                >
+                  <i data-lucide="${item.foto ? 'check-square' : 'square'}" class="w-5 h-5"></i>
+                </span>
+              </td>
+
+              <td class="py-3.5 px-3 text-center">
+                <span
+                  class="p-1.5 rounded-lg inline-flex items-center justify-center cursor-default ${item.video ? 'text-emerald-600 bg-emerald-50' : 'text-slate-400 bg-slate-50'}"
+                  title="${item.video ? 'Video: Sudah' : 'Video: Belum'}"
+                >
+                  <i data-lucide="${item.video ? 'check-square' : 'square'}" class="w-5 h-5"></i>
+                </span>
+              </td>
+
+              <td class="py-3.5 px-4 text-slate-500 whitespace-nowrap text-xs">${formatDateIndo(item.tanggalMasuk)}</td>
+              <td class="py-3.5 px-4 text-slate-600 whitespace-nowrap text-xs">${formatDateIndo(item.mulaiAktif)}</td>
+              <td class="py-3.5 px-4 text-slate-800 font-medium whitespace-nowrap text-xs">${formatDateIndo(item.expired)}</td>
+
+              <td class="py-3.5 px-4 whitespace-nowrap">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${item.countdown.badgeClass}">
+                  ${item.countdown.label}
+                </span>
+              </td>
+
+              <td class="py-3.5 px-3 text-center">
+                ${item.link ? `
+                  <a
+                    href="${hrefLink}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-md transition"
+                  >
+                    <span>Buka</span>
+                    <i data-lucide="external-link" class="w-3 h-3"></i>
+                  </a>
+                ` : '<span class="text-slate-400 text-xs">-</span>'}
+              </td>
+
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                ${deleteConfirmId === item.id ? `
+                  <div class="inline-flex items-center gap-1">
+                    <button
+                      onclick="confirmDelete('${safeId}')"
+                      class="px-2 py-1 text-xs font-semibold bg-red-600 text-white rounded hover:bg-red-700"
+                    >
+                      Ya
+                    </button>
+                    <button
+                      onclick="cancelDelete()"
+                      class="px-2 py-1 text-xs font-medium bg-slate-200 text-slate-700 rounded hover:bg-slate-300"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                ` : `
+                  <div class="inline-flex items-center gap-1">
+                    <button
+                      onclick="openEditModal('${safeId}')"
+                      class="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"
+                      title="Edit Data"
+                    >
+                      <i data-lucide="edit-3" class="w-4 h-4"></i>
+                    </button>
+                    <button
+                      onclick="requestDelete('${safeId}')"
+                      class="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                      title="Hapus Data"
+                    >
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                `}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Render ulang ikon Lucide
+      lucide.createIcons();
+    }
+
+    // --- FILTER & SEARCH HANDLERS ---
+    function handleSearch(val) {
+      searchQuery = val;
+      renderAll();
+    }
+
+    function setFilterStatus(status) {
+      filterStatus = status;
+
+      // Update gaya kartu statistik
+      const cards = {
+        ALL: 'border-indigo-500 ring-2 ring-indigo-100',
+        ACTIVE: 'border-emerald-500 ring-2 ring-emerald-100',
+        WARNING: 'border-amber-500 ring-2 ring-amber-100',
+        EXPIRED: 'border-red-500 ring-2 ring-red-100',
+      };
+
+      ['ALL', 'ACTIVE', 'WARNING', 'EXPIRED'].forEach(st => {
+        const card = document.getElementById('card-' + st);
+        const btn = document.getElementById('btn-filter-' + st);
+        if (st === status) {
+          card.className = `cursor-pointer bg-white p-4 rounded-xl border transition shadow-sm ${cards[st]}`;
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition bg-indigo-600 text-white';
+        } else {
+          card.className = 'cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-slate-300 transition shadow-sm';
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition bg-slate-100 text-slate-600 hover:bg-slate-200';
+        }
+      });
+
+      renderAll();
+    }
+
+    // --- CRUD & MODAL ITEM ---
+    function openAddModal() {
+      const todayStr = new Date().toISOString().split('T')[0];
+      document.getElementById('modal-title').textContent = 'Tambah Data Baru';
+      document.getElementById('form-id').value = '';
+      document.getElementById('form-nama').value = '';
+      document.getElementById('form-noHp').value = '';
+      document.getElementById('form-foto').checked = false;
+      document.getElementById('form-video').checked = false;
+      document.getElementById('form-tanggalMasuk').value = todayStr;
+      document.getElementById('form-mulaiAktif').value = todayStr;
+      document.getElementById('form-expired').value = addDurationToDate(todayStr, 12);
+      document.getElementById('form-link').value = '';
+
+      updateCheckboxStyles();
+      updateDurationButtonStyles();
+      document.getElementById('item-modal').classList.remove('hidden');
+    }
+
+    function openEditModal(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+
+      document.getElementById('modal-title').textContent = 'Edit Data Masa Aktif';
+      document.getElementById('form-id').value = item.id;
+      document.getElementById('form-nama').value = item.nama;
+      document.getElementById('form-noHp').value = item.noHp;
+      document.getElementById('form-foto').checked = !!item.foto;
+      document.getElementById('form-video').checked = !!item.video;
+      document.getElementById('form-tanggalMasuk').value = item.tanggalMasuk || new Date().toISOString().split('T')[0];
+      document.getElementById('form-mulaiAktif').value = item.mulaiAktif;
+      document.getElementById('form-expired').value = item.expired;
+      document.getElementById('form-link').value = item.link || '';
+
+      updateCheckboxStyles();
+      updateDurationButtonStyles();
+      document.getElementById('item-modal').classList.remove('hidden');
+    }
+
+    function closeItemModal() {
+      document.getElementById('item-modal').classList.add('hidden');
+    }
+
+    function updateCheckboxStyles() {
+      const fotoChecked = document.getElementById('form-foto').checked;
+      const videoChecked = document.getElementById('form-video').checked;
+
+      document.getElementById('label-foto').className = `flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition ${
+        fotoChecked ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-600'
+      }`;
+
+      document.getElementById('label-video').className = `flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition ${
+        videoChecked ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-600'
+      }`;
+    }
+
+    function applyDuration(months) {
+      const mulai = document.getElementById('form-mulaiAktif').value;
+      document.getElementById('form-expired').value = addDurationToDate(mulai, months);
+      updateDurationButtonStyles();
+    }
+
+    function updateDurationButtonStyles() {
+      const mulai = document.getElementById('form-mulaiAktif').value;
+      const exp = document.getElementById('form-expired').value;
+      const is8 = exp === addDurationToDate(mulai, 8);
+      const is12 = exp === addDurationToDate(mulai, 12);
+
+      const baseClass = 'py-2 px-3 text-xs font-semibold rounded-lg border transition flex items-center justify-center gap-1.5 ';
+      const activeClass = 'bg-indigo-600 text-white border-indigo-600 shadow-xs';
+      const inactiveClass = 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100';
+
+      document.getElementById('btn-dur-8').className = baseClass + (is8 ? activeClass : inactiveClass);
+      document.getElementById('btn-dur-12').className = baseClass + (is12 ? activeClass : inactiveClass);
+    }
+
+    function handleSaveItem(e) {
+      e.preventDefault();
+      const id = document.getElementById('form-id').value;
+      const payload = {
+        nama: document.getElementById('form-nama').value.trim(),
+        noHp: document.getElementById('form-noHp').value.trim(),
+        foto: document.getElementById('form-foto').checked,
+        video: document.getElementById('form-video').checked,
+        tanggalMasuk: document.getElementById('form-tanggalMasuk').value,
+        mulaiAktif: document.getElementById('form-mulaiAktif').value,
+        expired: document.getElementById('form-expired').value,
+        link: document.getElementById('form-link').value.trim(),
+      };
+
+      if (id) {
+        items = items.map(item => item.id === id ? { ...payload, id } : item);
+      } else {
+        items = [{ ...payload, id: Date.now().toString() }, ...items];
+      }
+
+      saveToLocal();
+      renderAll();
+      closeItemModal();
+      if (gasUrl) syncToGoogleSheet();
+    }
+
+    function requestDelete(id) {
+      deleteConfirmId = id;
+      renderAll();
+    }
+
+    function cancelDelete() {
+      deleteConfirmId = null;
+      renderAll();
+    }
+
+    function confirmDelete(id) {
+      items = items.filter(item => item.id !== id);
+      deleteConfirmId = null;
+      saveToLocal();
+      renderAll();
+      if (gasUrl) syncToGoogleSheet();
+    }
+
+    // --- WHATSAPP REMINDER ---
+    function openWhatsApp(id) {
+      const item = items.find(i => i.id === id);
+      if (!item || !item.noHp) return;
+
+      let cleanPhone = item.noHp.replace(/[^0-9]/g, '');
+      if (cleanPhone.startsWith('0')) {
+        cleanPhone = '62' + cleanPhone.slice(1);
+      }
+
+      const countdown = calculateCountdown(item.expired);
+      const formattedExp = new Date(item.expired).toLocaleDateString('id-ID', {
+        day: 'numeric', month: 'long', year: 'numeric'
+      });
+
+      const text = waTemplate
+        .replace(/{nama}/g, item.nama)
+        .replace(/{expired}/g, formattedExp)
+        .replace(/{sisa}/g, countdown.label)
+        .replace(/{link}/g, item.link || '-');
+
+      window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`, '_blank');
+    }
+
+    // --- PENGATURAN & KONEKSI GOOGLE SHEETS ---
+    function openSettingsModal() {
+      document.getElementById('settings-modal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+
+    function handleGasUrlChange(val) {
+      gasUrl = val.trim();
+      localStorage.setItem('masa_aktif_gas_url', gasUrl);
+      updateConnectionUI();
+    }
+
+    function handleWaTplChange(val) {
+      waTemplate = val;
+      localStorage.setItem('masa_aktif_wa_tpl', waTemplate);
+    }
+
+    function copyScriptToClipboard() {
+      const textarea = document.createElement('textarea');
+      textarea.value = APPS_SCRIPT_CODE;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+
+      const btn = document.getElementById('btn-copy-script');
+      btn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600"></i><span>Tersalin!</span>`;
+      lucide.createIcons();
+
+      setTimeout(() => {
+        btn.innerHTML = `<i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Salin Kode Script</span>`;
+        lucide.createIcons();
+      }, 2500);
+    }
+
+    async function syncToGoogleSheet() {
+      if (!gasUrl) {
+        showSyncBanner('URL Apps Script belum diatur di Pengaturan.', 'error');
+        return;
+      }
+
+      const iconRefresh = document.getElementById('icon-refresh');
+      if (iconRefresh) iconRefresh.classList.add('animate-spin', 'text-indigo-600');
+      showSyncBanner('Menyimpan ke Google Sheet...', 'info');
+
+      try {
+        const enrichedData = items.map(item => ({
+          ...item,
+          statusText: calculateCountdown(item.expired).label
+        }));
+
+        const response = await fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'SYNC_ALL', data: enrichedData })
+        });
+
+        const result = await response.json();
+        if (result.status === 'success') {
+          showSyncBanner('Berhasil tersinkron ke Google Sheet!', 'success');
+        } else {
+          throw new Error(result.message || 'Gagal sinkronisasi');
+        }
+      } catch (err) {
+        showSyncBanner('Gagal terhubung ke Sheet. Cek URL / Izin Deploy.', 'error');
+      } finally {
+        if (iconRefresh) iconRefresh.classList.remove('animate-spin', 'text-indigo-600');
+      }
+    }
+
+    async function fetchFromGoogleSheet() {
+      if (!gasUrl) {
+        showSyncBanner('Masukkan URL Apps Script terlebih dahulu.', 'error');
+        return;
+      }
+
+      const iconRefresh = document.getElementById('icon-refresh');
+      if (iconRefresh) iconRefresh.classList.add('animate-spin', 'text-indigo-600');
+      showSyncBanner('Mengambil data dari Google Sheet...', 'info');
+
+      try {
+        const response = await fetch(gasUrl);
+        const result = await response.json();
+        if (result.status === 'success' && Array.isArray(result.data)) {
+          items = result.data;
+          saveToLocal();
+          renderAll();
+          showSyncBanner(`Berhasil memuat ${result.data.length} data dari Sheet!`, 'success');
+        } else {
+          throw new Error('Format data tidak valid');
+        }
+      } catch (err) {
+        showSyncBanner('Gagal mengambil data. Pastikan akses Web App: Anyone.', 'error');
+      } finally {
+        if (iconRefresh) iconRefresh.classList.remove('animate-spin', 'text-indigo-600');
+      }
+    }
+  </script>
+</body>
+</html>
